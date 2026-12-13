@@ -18,10 +18,12 @@ const galleryItems = ref([])
 const videoRefs = ref([])
 const gallerySectionRef = ref(null)
 const scrollWrapperRef = ref(null)
+const isDragging = ref(false)
 
 let observer = null
 let sectionObserver = null
 let rafId = null
+let inertiaRafId = null
 let resumeTimer = null
 let lastFrameTime = 0
 let scrollPos = 0
@@ -31,10 +33,25 @@ let isHovered = false
 let isTouchPaused = false
 let prefersReducedMotion = false
 
+// Состояние перетаскивания мышью (слайдер на десктопе)
+let dragStartX = 0
+let dragStartScrollLeft = 0
+let lastDragX = 0
+let lastDragTime = 0
+let dragVelocity = 0
+
 const SCROLL_SPEED_PX_PER_SEC = 32
 
 function shouldAutoScroll() {
-  return !prefersReducedMotion && isSectionVisible && !isHovered && !isTouchPaused && !document.hidden
+  return (
+    !prefersReducedMotion &&
+    isSectionVisible &&
+    !isHovered &&
+    !isTouchPaused &&
+    !isDragging.value &&
+    inertiaRafId === null &&
+    !document.hidden
+  )
 }
 
 function stopAutoScroll() {
@@ -43,6 +60,13 @@ function stopAutoScroll() {
     rafId = null
   }
   lastFrameTime = 0
+}
+
+function stopInertia() {
+  if (inertiaRafId !== null) {
+    cancelAnimationFrame(inertiaRafId)
+    inertiaRafId = null
+  }
 }
 
 function stepAutoScroll(now) {
@@ -60,7 +84,6 @@ function stepAutoScroll(now) {
 
   const maxScroll = el.scrollWidth - el.clientWidth
   if (maxScroll > 1) {
-    // Синхронизируемся, если пользователь прокрутил колесиком/тачпадом
     if (Math.abs(el.scrollLeft - scrollPos) > 2) {
       scrollPos = el.scrollLeft
     }
@@ -88,6 +111,85 @@ function startAutoScroll() {
   }
 }
 
+function runInertia() {
+  inertiaRafId = null
+  const el = scrollWrapperRef.value
+  if (!el || isDragging.value) return
+
+  if (Math.abs(dragVelocity) < 0.3) {
+    dragVelocity = 0
+    scrollPos = el.scrollLeft
+    startAutoScroll()
+    return
+  }
+
+  el.scrollLeft += dragVelocity
+  scrollPos = el.scrollLeft
+  dragVelocity *= 0.93
+
+  const maxScroll = el.scrollWidth - el.clientWidth
+  if (el.scrollLeft <= 0 || el.scrollLeft >= maxScroll) {
+    dragVelocity = 0
+    startAutoScroll()
+    return
+  }
+
+  inertiaRafId = requestAnimationFrame(runInertia)
+}
+
+function onMouseDown(e) {
+  if (e.button !== 0) return
+  const el = scrollWrapperRef.value
+  if (!el) return
+
+  stopAutoScroll()
+  stopInertia()
+
+  isDragging.value = true
+  dragStartX = e.clientX
+  dragStartScrollLeft = el.scrollLeft
+  lastDragX = e.clientX
+  lastDragTime = performance.now()
+  dragVelocity = 0
+
+  window.addEventListener('mousemove', onWindowMouseMove)
+  window.addEventListener('mouseup', onWindowMouseUp)
+}
+
+function onWindowMouseMove(e) {
+  if (!isDragging.value) return
+  const el = scrollWrapperRef.value
+  if (!el) return
+
+  const now = performance.now()
+  const dx = e.clientX - dragStartX
+  el.scrollLeft = dragStartScrollLeft - dx
+  scrollPos = el.scrollLeft
+
+  const dt = Math.max(now - lastDragTime, 1)
+  const stepDx = lastDragX - e.clientX
+  dragVelocity = (stepDx / dt) * 16
+  lastDragX = e.clientX
+  lastDragTime = now
+}
+
+function onWindowMouseUp() {
+  if (!isDragging.value) return
+  isDragging.value = false
+
+  window.removeEventListener('mousemove', onWindowMouseMove)
+  window.removeEventListener('mouseup', onWindowMouseUp)
+
+  if (Math.abs(dragVelocity) > 0.8) {
+    inertiaRafId = requestAnimationFrame(runInertia)
+  } else {
+    if (scrollWrapperRef.value) {
+      scrollPos = scrollWrapperRef.value.scrollLeft
+    }
+    startAutoScroll()
+  }
+}
+
 function onMouseEnter() {
   isHovered = true
   stopAutoScroll()
@@ -95,7 +197,7 @@ function onMouseEnter() {
 
 function onMouseLeave() {
   isHovered = false
-  if (scrollWrapperRef.value) {
+  if (!isDragging.value && scrollWrapperRef.value) {
     scrollPos = scrollWrapperRef.value.scrollLeft
   }
   startAutoScroll()
@@ -103,6 +205,7 @@ function onMouseLeave() {
 
 function onTouchStart() {
   isTouchPaused = true
+  stopInertia()
   if (resumeTimer) {
     clearTimeout(resumeTimer)
     resumeTimer = null
@@ -122,8 +225,8 @@ function onTouchEnd() {
   }, 4000)
 }
 
-function onWheel() {
-  if (scrollWrapperRef.value) {
+function onScroll() {
+  if ((isHovered || isTouchPaused || isDragging.value) && scrollWrapperRef.value) {
     scrollPos = scrollWrapperRef.value.scrollLeft
   }
 }
@@ -131,6 +234,7 @@ function onWheel() {
 function onVisibilityChange() {
   if (document.hidden) {
     stopAutoScroll()
+    stopInertia()
   } else {
     startAutoScroll()
   }
@@ -203,6 +307,9 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   stopAutoScroll()
+  stopInertia()
+  window.removeEventListener('mousemove', onWindowMouseMove)
+  window.removeEventListener('mouseup', onWindowMouseUp)
   if (resumeTimer) {
     clearTimeout(resumeTimer)
     resumeTimer = null
@@ -234,13 +341,15 @@ onBeforeUnmount(() => {
       <div
         ref="scrollWrapperRef"
         class="gallery-scroll-wrapper"
+        :class="{ 'is-dragging': isDragging }"
         v-if="galleryItems.length > 0"
+        @mousedown.prevent="onMouseDown"
         @mouseenter="onMouseEnter"
         @mouseleave="onMouseLeave"
         @touchstart.passive="onTouchStart"
         @touchend.passive="onTouchEnd"
         @touchcancel.passive="onTouchEnd"
-        @wheel.passive="onWheel"
+        @scroll.passive="onScroll"
       >
         <div class="gallery-grid">
           <div 
@@ -303,6 +412,18 @@ onBeforeUnmount(() => {
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
   box-sizing: border-box;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-x pan-y;
+}
+
+.gallery-scroll-wrapper.is-dragging {
+  cursor: grabbing;
+}
+
+.gallery-scroll-wrapper.is-dragging .gallery-item {
+  cursor: grabbing;
 }
 
 .gallery-scroll-wrapper::-webkit-scrollbar {
@@ -330,7 +451,7 @@ onBeforeUnmount(() => {
   background-color: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
   transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.3s ease;
-  cursor: pointer;
+  cursor: grab;
   /* Для Safari баг-фикс с overflow: hidden и border-radius */
   -webkit-mask-image: -webkit-radial-gradient(white, black);
 }
