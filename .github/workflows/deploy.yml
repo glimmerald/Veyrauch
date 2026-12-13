@@ -48,15 +48,34 @@ jobs:
           SSH_TARGET_DIR: ${{ secrets.SSH_TARGET_DIR }}
         run: |
           mkdir -p ~/.ssh
+          # Нормализуем путь: всегда деплоим строго в .../public_html/
+          TARGET_DIR="${SSH_TARGET_DIR%/}"
+          if [[ "$TARGET_DIR" != */public_html ]]; then
+            PARENT_DIR="$TARGET_DIR"
+            TARGET_DIR="$TARGET_DIR/public_html"
+          else
+            PARENT_DIR="${TARGET_DIR%/public_html}"
+          fi
+
+          # Гарантируем наличие public_html/cgi-bin и убираем случайные файлы сайта уровнем выше (причина 500 на Apache)
+          ssh -4 -p $SSH_PORT -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 "$SSH_USER@$SSH_HOST" "
+            mkdir -p '$TARGET_DIR/cgi-bin'
+            chmod 700 '$PARENT_DIR'
+            chmod 755 '$TARGET_DIR' '$TARGET_DIR/cgi-bin'
+            rm -f '$PARENT_DIR/.htaccess' '$PARENT_DIR/index.html' '$PARENT_DIR/200.html' '$PARENT_DIR/404.html' '$PARENT_DIR/robots.txt' '$PARENT_DIR/sitemap.xml' '$PARENT_DIR/_payload.json' '$PARENT_DIR/favicon.ico' '$PARENT_DIR/favicon.svg' '$PARENT_DIR/og-image.jpg' '$PARENT_DIR/2b7e151628aed2a6abf7158809cf4f3c.txt' '$PARENT_DIR/yandex_de03ff838a3105ad.html'
+            rm -rf '$PARENT_DIR/_nuxt' '$PARENT_DIR/images' '$PARENT_DIR/posters' '$PARENT_DIR/pressed_no_audio' '$PARENT_DIR/og-image' '$PARENT_DIR/__sitemap__'
+          "
+
           # --checksum (-c): сравнивает файлы по содержимому, а не по времени сборки,
           # поэтому крупные видеофайлы не перезаливаются заново при каждом билде.
           # --delete-delay: удаляет с сервера только те файлы, которых больше нет в сборке.
           rsync -avzc --omit-dir-times --delete-delay \
             --exclude='.git*' \
             --exclude='.DS_Store' \
+            --exclude='cgi-bin' \
             -e "ssh -4 -p $SSH_PORT -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20" \
             .output/public/ \
-            "$SSH_USER@$SSH_HOST:$SSH_TARGET_DIR"
+            "$SSH_USER@$SSH_HOST:$TARGET_DIR/"
 
       - name: 🔔 Notify Yandex via IndexNow (Быстрая перепроверка)
         run: |
