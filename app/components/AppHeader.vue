@@ -297,14 +297,20 @@ onUnmounted(() => {
     font-size: 1.15rem;
   }
   .header-actions {
-    gap: 12px;
+    gap: 10px;
   }
   .header-phone {
     font-size: 0.9rem;
   }
   .app-header .book-btn {
+    height: 36px !important;
+    padding: 0 14px !important;
     font-size: 0.78rem !important;
-    padding: 8px 16px !important;
+    line-height: 1 !important;
+  }
+  .menu-toggle {
+    width: 36px;
+    height: 36px;
   }
 }
 
@@ -320,9 +326,9 @@ onUnmounted(() => {
   .header-phone {
     width: 36px;
     height: 36px;
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 0;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.16);
     justify-content: center;
     padding: 0;
   }
@@ -351,18 +357,20 @@ onUnmounted(() => {
     flex-direction: row;
     align-items: center;
   }
-  .header-phone {
+  .header-phone,
+  .menu-toggle {
     width: 34px;
     height: 34px;
-    border-radius: 6px;
+    border-radius: 0;
   }
   .phone-icon {
     width: 15px;
     height: 15px;
   }
   .app-header .book-btn {
+    height: 34px !important;
+    padding: 0 11px !important;
     font-size: 0.72rem !important;
-    padding: 7px 11px !important;
     letter-spacing: 0.4px !important;
   }
 }
