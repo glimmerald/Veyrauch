@@ -16,7 +16,125 @@ const sizesDistribution = [
 
 const galleryItems = ref([])
 const videoRefs = ref([])
+const gallerySectionRef = ref(null)
+const scrollWrapperRef = ref(null)
+
 let observer = null
+let sectionObserver = null
+let rafId = null
+let resumeTimer = null
+let lastFrameTime = 0
+let scrollPos = 0
+let scrollDir = 1
+let isSectionVisible = false
+let isHovered = false
+let isTouchPaused = false
+let prefersReducedMotion = false
+
+const SCROLL_SPEED_PX_PER_SEC = 32
+
+function shouldAutoScroll() {
+  return !prefersReducedMotion && isSectionVisible && !isHovered && !isTouchPaused && !document.hidden
+}
+
+function stopAutoScroll() {
+  if (rafId !== null) {
+    cancelAnimationFrame(rafId)
+    rafId = null
+  }
+  lastFrameTime = 0
+}
+
+function stepAutoScroll(now) {
+  rafId = null
+  const el = scrollWrapperRef.value
+  if (!el || !shouldAutoScroll()) return
+
+  if (!lastFrameTime) {
+    lastFrameTime = now
+    scrollPos = el.scrollLeft
+  }
+
+  const dt = Math.min((now - lastFrameTime) / 1000, 0.05)
+  lastFrameTime = now
+
+  const maxScroll = el.scrollWidth - el.clientWidth
+  if (maxScroll > 1) {
+    // Синхронизируемся, если пользователь прокрутил колесиком/тачпадом
+    if (Math.abs(el.scrollLeft - scrollPos) > 2) {
+      scrollPos = el.scrollLeft
+    }
+
+    scrollPos += scrollDir * SCROLL_SPEED_PX_PER_SEC * dt
+
+    if (scrollPos >= maxScroll) {
+      scrollPos = maxScroll
+      scrollDir = -1
+    } else if (scrollPos <= 0) {
+      scrollPos = 0
+      scrollDir = 1
+    }
+
+    el.scrollLeft = scrollPos
+  }
+
+  rafId = requestAnimationFrame(stepAutoScroll)
+}
+
+function startAutoScroll() {
+  if (rafId === null && shouldAutoScroll()) {
+    lastFrameTime = 0
+    rafId = requestAnimationFrame(stepAutoScroll)
+  }
+}
+
+function onMouseEnter() {
+  isHovered = true
+  stopAutoScroll()
+}
+
+function onMouseLeave() {
+  isHovered = false
+  if (scrollWrapperRef.value) {
+    scrollPos = scrollWrapperRef.value.scrollLeft
+  }
+  startAutoScroll()
+}
+
+function onTouchStart() {
+  isTouchPaused = true
+  if (resumeTimer) {
+    clearTimeout(resumeTimer)
+    resumeTimer = null
+  }
+  stopAutoScroll()
+}
+
+function onTouchEnd() {
+  if (resumeTimer) clearTimeout(resumeTimer)
+  resumeTimer = setTimeout(() => {
+    isTouchPaused = false
+    if (scrollWrapperRef.value) {
+      scrollPos = scrollWrapperRef.value.scrollLeft
+    }
+    startAutoScroll()
+    resumeTimer = null
+  }, 4000)
+}
+
+function onWheel() {
+  if (scrollWrapperRef.value) {
+    scrollPos = scrollWrapperRef.value.scrollLeft
+  }
+}
+
+function onVisibilityChange() {
+  if (document.hidden) {
+    stopAutoScroll()
+  } else {
+    startAutoScroll()
+  }
+}
 
 // Функция для перемешивания массива (Алгоритм Фишера-Йетса)
 function shuffle(array) {
@@ -35,7 +153,7 @@ onMounted(() => {
   
   const shuffledVideos = shuffle([...videosArray]);
   const shuffledSizes = shuffle([...sizesDistribution]);
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   
   galleryItems.value = shuffledVideos.map((src, index) => {
     const fileName = src.split('/').pop() || '';
@@ -64,19 +182,45 @@ onMounted(() => {
     videoRefs.value.forEach(video => {
       if (video) observer.observe(video)
     })
+
+    if (gallerySectionRef.value) {
+      sectionObserver = new IntersectionObserver((entries) => {
+        const entry = entries[0]
+        isSectionVisible = Boolean(entry && entry.isIntersecting)
+        if (isSectionVisible) {
+          startAutoScroll()
+        } else {
+          stopAutoScroll()
+        }
+      }, { threshold: 0.1 })
+
+      sectionObserver.observe(gallerySectionRef.value)
+    }
+
+    document.addEventListener('visibilitychange', onVisibilityChange)
   })
 })
 
 onBeforeUnmount(() => {
+  stopAutoScroll()
+  if (resumeTimer) {
+    clearTimeout(resumeTimer)
+    resumeTimer = null
+  }
   if (observer) {
     observer.disconnect()
     observer = null
   }
+  if (sectionObserver) {
+    sectionObserver.disconnect()
+    sectionObserver = null
+  }
+  document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 </script>
 
 <template>
-  <section id="gallery" class="section section--gallery">
+  <section id="gallery" ref="gallerySectionRef" class="section section--gallery">
     <SectionHeading>Галерея</SectionHeading>
     <div class="container gallery-intro-wrap">
       <p class="gallery-intro">
@@ -87,7 +231,17 @@ onBeforeUnmount(() => {
     
     <!-- ClientOnly предотвращает ошибки гидратации (SSR), так как мы используем Math.random() -->
     <ClientOnly>
-      <div class="gallery-scroll-wrapper" v-if="galleryItems.length > 0">
+      <div
+        ref="scrollWrapperRef"
+        class="gallery-scroll-wrapper"
+        v-if="galleryItems.length > 0"
+        @mouseenter="onMouseEnter"
+        @mouseleave="onMouseLeave"
+        @touchstart.passive="onTouchStart"
+        @touchend.passive="onTouchEnd"
+        @touchcancel.passive="onTouchEnd"
+        @wheel.passive="onWheel"
+      >
         <div class="gallery-grid">
           <div 
             v-for="(item, index) in galleryItems" 
