@@ -17,7 +17,7 @@
             <span class="title-line">в Краснодаре</span>
             <span class="title-sub">Обучение cover dance с нуля — от первых шагов до уверенного выступления</span>
           </h1>
-          <p class="subtitle">Мини-группы с нуля • Центр (р-н ТРЦ «Галерея») • Пробное от 400 ₽</p>
+          <p class="subtitle">Мини-группы и индивидуальные занятия с нуля • Центр (р-н ТРЦ «Галерея») • Пробное от 400 ₽</p>
 
           <div class="buttons-row">
             <StringWaveButton class="hero-cta-btn" goal="tg_hero" :href="'https://t.me/jsmjm?text=' + encodeURIComponent('Здравствуйте! Хочу записаться на пробное занятие.')" target="_blank">Запишись на пробное занятие</StringWaveButton>
@@ -75,7 +75,11 @@ const faqs = [
   },
   {
     question: 'Сколько стоит пробное занятие и абонементы на танцы?',
-    answer: 'Пробное занятие стоит от 400 ₽. Абонемент на 4 занятия — от 1 600 ₽, а выгодный абонемент на 8 занятий — от 3 000 ₽. Точную стоимость и свободные места в группе подскажем при записи в Telegram.'
+    answer: 'Пробное занятие стоит от 400 ₽. Абонемент на 4 занятия — от 1 600 ₽, а выгодный абонемент на 8 занятий — от 3 000 ₽. Также доступны индивидуальные занятия по договорённости. Точную стоимость и свободные места подскажем при записи в Telegram.'
+  },
+  {
+    question: 'Есть ли индивидуальные занятия по K-pop и cover dance, и сколько они стоят?',
+    answer: 'Да, в нашей школе танцев можно записаться на индивидуальные занятия по K-pop и cover dance (1-на-1 с преподавателем). Программа, любимая хореография, график и темп подбираются полностью под тебя — для уверенного старта с нуля, отработки техники или подготовки к съёмке и выступлению. Стоимость индивидуальных тренировок обсуждается по договорённости в Telegram и зависит от выбранного зала и расписания.'
   },
   {
     question: 'В чем приходить на тренировки? Нужно ли покупать специальную форму?',
@@ -83,22 +87,19 @@ const faqs = [
   }
 ];
 
-// Конфигурация и проверка поисковых ботов
+// Конфигурация и управление прелоадером без рассинхронизации гидратации (SSG)
 const config = useRuntimeConfig();
-const userAgent = import.meta.server 
-  ? (useRequestHeaders(['user-agent'])['user-agent'] || '')
-  : (typeof navigator !== 'undefined' ? navigator.userAgent : '');
-const isBot = /bot|google|yandex|crawler|spider|robot|crawling|lighthouse|pagespeed|gtmetrix|headless/i.test(userAgent);
-
-// Управление прелоадером с учетом куки и краулеров
 const preloaderCookie = useCookie('preloaderShown', { maxAge: 5 * 60 * 60 });
 
-// Для поисковых ботов сразу отдаем готовый контент (чтобы Googlebot и Яндекс не натыкались на 6с прелоадер с opacity: 0)
-const preloaderFinished = ref(isBot ? true : false);
+// Одинаковое начальное состояние на сервере и клиенте предотвращает Hydration Mismatch
+const preloaderFinished = ref(false);
 
 onMounted(() => {
-  // Проверяем куку только после гидратации на стороне клиента
-  if (preloaderCookie.value || isBot) {
+  const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const isBot = /bot|google|yandex|crawler|spider|robot|crawling|lighthouse|pagespeed|gtmetrix|headless/i.test(userAgent);
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (preloaderCookie.value || isBot || prefersReducedMotion) {
     preloaderFinished.value = true;
   }
 });
@@ -113,21 +114,21 @@ const siteName = 'Школа K-pop танцев Veyrauch';
 const ogImage = 'https://veyrauch.ru/og-image.jpg';
 
 useHead({
-  title: 'Школа K-pop танцев в Краснодаре (Центр) | Обучение с нуля от 400 ₽ — Veyrauch',
+  title: 'Школа K-pop танцев в Краснодаре | Группы и индивидуальные занятия — Veyrauch',
   link: [
     { rel: 'canonical', href: canonicalUrl }
   ],
   meta: [
-    { name: 'description', content: 'Школа K-pop танцев Veyrauch в центре Краснодара (ул. Володи Головатого, 274, р-н ТРЦ Галерея). Обучение cover dance с нуля для подростков и молодежи 12–25 лет в мини-группах. Пробное занятие от 400 ₽, абонементы от 1600 ₽!' },
-    { name: 'keywords', content: 'школа танцев краснодар, k-pop танцы краснодар, школа k-pop танцев краснодар, обучение к-поп танцам краснодар, кавердэнс краснодар, cover dance краснодар, танцы центр краснодар, танцы рядом с галереей краснодар, танцы для подростков краснодар, танцы для начинающих краснодар цена, пробное занятие танцы краснодар, студия танцев veyrauch' },
+    { name: 'description', content: 'Школа K-pop танцев Veyrauch в центре Краснодара (ул. Володи Головатого, 274, р-н ТРЦ Галерея). Обучение cover dance с нуля в мини-группах и на индивидуальных занятиях. Пробное от 400 ₽, индивидуальные по договорённости!' },
+    { name: 'keywords', content: 'школа танцев краснодар, k-pop танцы краснодар, школа k-pop танцев краснодар, обучение к-поп танцам краснодар, кавердэнс краснодар, cover dance краснодар, индивидуальные занятия танцы краснодар, индивидуальные занятия k-pop краснодар, индивидуальные занятия k-pop cover dance, индивидуальные уроки танцев краснодар, персональные тренировки по танцам краснодар, танцы центр краснодар, танцы рядом с галереей краснодар, танцы для подростков краснодар, танцы для начинающих краснодар цена, пробное занятие танцы краснодар, студия танцев veyrauch' },
     { name: 'robots', content: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' },
     
     // Open Graph
     { property: 'og:site_name', content: siteName },
     { property: 'og:type', content: 'website' },
     { property: 'og:url', content: canonicalUrl },
-    { property: 'og:title', content: 'Школа K-pop танцев в Краснодаре | С нуля в мини-группах — Veyrauch' },
-    { property: 'og:description', content: 'Обучение K-pop и cover dance с нуля в центре Краснодара (ул. Володи Головатого, 274). Мини-группы 12–25 лет, разбор хитов TWICE, BLACKPINK, aespa, NewJeans, SEVENTEEN, TXT. Пробное от 400 ₽!' },
+    { property: 'og:title', content: 'Школа K-pop танцев в Краснодаре | Мини-группы и индивидуальные занятия — Veyrauch' },
+    { property: 'og:description', content: 'Обучение K-pop и cover dance с нуля в центре Краснодара (ул. Володи Головатого, 274). Мини-группы 12–25 лет и индивидуальные занятия 1-на-1. Пробное от 400 ₽!' },
     { property: 'og:image', content: ogImage },
     { property: 'og:image:width', content: '1200' },
     { property: 'og:image:height', content: '630' },
@@ -137,7 +138,7 @@ useHead({
     // Twitter Card
     { name: 'twitter:card', content: 'summary_large_image' },
     { name: 'twitter:title', content: 'Школа K-pop танцев в Краснодаре | Студия Veyrauch' },
-    { name: 'twitter:description', content: 'Обучение K-pop танцам и cover dance с нуля в центре Краснодара (р-н ТРЦ Галерея). Мини-группы, пробное занятие от 400 ₽.' },
+    { name: 'twitter:description', content: 'Обучение K-pop танцам и cover dance с нуля в центре Краснодара (р-н ТРЦ Галерея). Мини-группы и индивидуальные занятия, пробное от 400 ₽.' },
     { name: 'twitter:image', content: ogImage },
 
     // Google Search Console подтверждение (если передано через env или конфиг)
@@ -161,7 +162,7 @@ useHead({
           'Veyrauch Cover Dance',
           'Школа танцев Краснодар Veyrauch'
         ],
-        description: 'Школа танцев и студия K-pop в центре Краснодара (ул. Володи Головатого, 274, рядом с ТРЦ Галерея). Обучение cover dance для начинающих с нуля в мини-группах для возраста 12–25 лет.',
+        description: 'Школа танцев и студия K-pop в центре Краснодара (ул. Володи Головатого, 274, рядом с ТРЦ Галерея). Обучение cover dance для начинающих с нуля в мини-группах и на индивидуальных занятиях для возраста 12–25 лет.',
         url: 'https://veyrauch.ru/',
         telephone: '+7-905-858-30-82',
         image: ogImage,
@@ -192,6 +193,9 @@ useHead({
           'Кавердэнс',
           'Школа танцев в Краснодаре',
           'Обучение танцам с нуля',
+          'Индивидуальные занятия танцами',
+          'Индивидуальные занятия K-pop',
+          'Индивидуальные занятия K-pop Cover Dance',
           'Современная хореография',
           'Растяжка и пластика',
           'Хореографии TWICE, BLACKPINK, aespa, NewJeans, BABYMONSTER, ITZY, SEVENTEEN, TXT, ENHYPEN, NCT'
@@ -246,6 +250,19 @@ useHead({
                 '@type': 'Service',
                 name: 'Абонемент на 8 занятий в мини-группе',
                 description: 'Регулярные тренировки 2 раза в неделю в центре Краснодара: отработка корейских хореографий, видеофиксация и растяжка на шпагат.'
+              }
+            },
+            {
+              '@type': 'Offer',
+              name: 'Индивидуальные занятия K-pop и Cover Dance',
+              description: 'Стоимость обсуждается индивидуально по договорённости в зависимости от выбранного зала и графика тренировок.',
+              availability: 'https://schema.org/InStock',
+              url: 'https://veyrauch.ru/#individual',
+              itemOffered: {
+                '@type': 'Service',
+                name: 'Индивидуальные занятия по K-pop танцам и cover dance (1-на-1)',
+                serviceType: 'Индивидуальные занятия танцами',
+                description: 'Персональные тренировки по K-pop и cover dance с преподавателем в Краснодаре: гибкий график, выбор любой хореографии, обучение с нуля или подготовка к выступлению и съёмке.'
               }
             }
           ]

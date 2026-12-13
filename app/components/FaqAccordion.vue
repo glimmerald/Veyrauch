@@ -111,8 +111,8 @@ function updatePhysics() {
   velocity += force;
   amplitude.value += velocity;
 
-  if (!isHovered && Math.abs(amplitude.value) < 0.001 && Math.abs(velocity) < 0.001) {
-    amplitude.value = 0;
+  if (Math.abs(targetAmplitude - amplitude.value) < 0.001 && Math.abs(velocity) < 0.001) {
+    amplitude.value = targetAmplitude;
     velocity = 0;
     rafId = null;
     return;
@@ -131,15 +131,13 @@ onMounted(() => {
     });
     resizeObserver.observe(container.value);
   }
-  window.addEventListener('resize', initPoints, { passive: true });
 });
 
 onBeforeUnmount(() => {
-  if (resizeObserver && container.value) {
-    resizeObserver.unobserve(container.value);
+  if (resizeObserver) {
     resizeObserver.disconnect();
+    resizeObserver = null;
   }
-  window.removeEventListener('resize', initPoints);
   if (rafId !== null) {
     cancelAnimationFrame(rafId);
     rafId = null;

@@ -22,6 +22,8 @@ useDotGrid(canvasRef);
   z-index: 0;
   background-image: radial-gradient(circle, rgba(255, 255, 255, 0.2) 1px, transparent 1px);
   background-size: 20px 20px;
-  background-position: 0 0;
+  /* Центрируем сетку от середины экрана (W/2 ± 10px, ±30px, ...),
+     чтобы точки всегда были идеально симметричны относительно центрированных рамок на любом разрешении */
+  background-position: calc(50% + 10px) 0;
 }
 </style>

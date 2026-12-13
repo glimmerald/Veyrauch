@@ -176,7 +176,17 @@ body {
   font-family: 'Comfortaa', sans-serif;
   font-weight: 700;
   color: #ffffff;
-  animation: neon-glow-flicker 3.5s infinite;
+  text-shadow:
+    0 0 2px #ffffff,
+    0 0 12px rgba(176, 38, 255, 0.75),
+    0 0 28px rgba(176, 38, 255, 0.45);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .section-title,
+  .about-heading {
+    animation: neon-glow-flicker 3.5s infinite;
+  }
 }
 
 @keyframes neon-glow-flicker {

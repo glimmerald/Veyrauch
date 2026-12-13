@@ -1,7 +1,13 @@
 <template>
-  <div class="preloader" ref="preloaderEl" @click="skipPreloader" aria-hidden="true">
+  <div
+    class="preloader"
+    ref="preloaderEl"
+    role="dialog"
+    aria-label="Вступительная анимация Veyrauch"
+    @click="skipPreloader"
+  >
     <!-- SVG для струн -->
-    <svg class="preloader-svg">
+    <svg class="preloader-svg" aria-hidden="true">
       <path
         v-for="(path, index) in paths"
         :key="index"
@@ -13,7 +19,7 @@
       />
     </svg>
 
-    <div class="text-container">
+    <div class="text-container" aria-hidden="true">
       <span
         v-for="(letter, idx) in 'VEYRAUCH'.split('')"
         :key="idx"
@@ -23,7 +29,7 @@
       </span>
     </div>
 
-    <span class="skip-hint">Нажми, чтобы пропустить</span>
+    <button type="button" class="skip-hint" @click.stop="skipPreloader">Нажми, чтобы пропустить</button>
   </div>
 </template>
 
@@ -39,18 +45,36 @@ const { paths, basePoints, amplitude, colors } = useStringWave({ closed: true, m
 
 const frame = { top: 0, bottom: 0, left: 0, right: 0 };
 let tickerFunc = null;
-let tl = null;
+let gsapCtx = null;
 let finished = false;
+
+function cleanup() {
+  if (tickerFunc) {
+    gsap.ticker.remove(tickerFunc);
+    tickerFunc = null;
+  }
+  if (gsapCtx) {
+    gsapCtx.revert();
+    gsapCtx = null;
+  }
+  window.removeEventListener('keydown', onKeyDown);
+}
 
 function finish() {
   if (finished) return;
   finished = true;
-  if (tl) tl.kill();
+  cleanup();
   emit('complete');
 }
 
 function skipPreloader() {
   finish();
+}
+
+function onKeyDown(e) {
+  if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+    finish();
+  }
 }
 
 function updatePoints() {
@@ -83,90 +107,94 @@ onMounted(() => {
   frame.left = 0;
   frame.right = winW;
 
+  window.addEventListener('keydown', onKeyDown);
+
   updatePoints();
   tickerFunc = () => updatePoints();
   gsap.ticker.add(tickerFunc);
 
-  tl = gsap.timeline({
-    onComplete: () => {
-      finish();
-    }
-  });
-
   const isMobile = winW < 768;
 
-  gsap.set('.glitch-letter', {
-    scaleY: 12,
-    opacity: 0,
-    filter: isMobile ? 'none' : 'blur(8px)',
-    color: 'var(--neon-green)'
-  });
-
-  // Динамичное интро ~1.8 секунды (вместо ~7.2с) — сохраняет все эффекты без потери LCP/отказов
-  tl.to(amplitude, { value: 1.35, duration: 0.28, ease: 'back.out(2)' });
-
-  tl.to(
-    '.glitch-letter',
-    {
-      scaleY: 1,
-      opacity: 1,
-      filter: isMobile ? 'none' : 'blur(0px)',
-      color: 'var(--text-color)',
-      duration: 0.35,
-      stagger: 0.025,
-      ease: 'power4.out',
-      onStart: function () {
-        gsap.fromTo(
-          '.glitch-letter',
-          { textShadow: '-8px 0 red, 8px 0 var(--neon-green)', x: -6 },
-          { textShadow: '0px 0 rgba(255,16,83,0.5)', x: 0, duration: 0.28, ease: 'elastic.out(1, 0.25)' }
-        );
+  gsapCtx = gsap.context(() => {
+    const tl = gsap.timeline({
+      onComplete: () => {
+        finish();
       }
-    },
-    '-=0.15'
-  );
+    });
 
-  tl.to(
-    frame,
-    {
-      top: 20,
-      bottom: winH - 20,
-      left: 20,
-      right: winW - 20,
-      duration: 0.55,
-      ease: 'power3.inOut'
-    },
-    '-=0.05'
-  );
-  tl.to(amplitude, { value: 0.85, duration: 0.55, ease: 'power2.inOut' }, '<');
-
-  tl.to(
-    '.text-container',
-    {
-      scale: 16,
+    gsap.set('.glitch-letter', {
+      scaleY: 12,
       opacity: 0,
-      filter: isMobile ? 'none' : 'blur(14px)',
-      duration: 0.45,
-      ease: 'power4.in'
-    },
-    '+=0.05'
-  );
-  tl.to(amplitude, { value: 0.05, duration: 0.4, ease: 'power2.out' }, '<');
+      filter: isMobile ? 'none' : 'blur(8px)',
+      color: 'var(--neon-green)'
+    });
 
-  tl.to(
-    '.preloader',
-    {
-      opacity: 0,
-      duration: 0.3,
-      ease: 'power2.out'
-    },
-    '-=0.2'
-  );
+    // Динамичное интро ~1.8 секунды — сохраняет все эффекты без потери LCP/отказов
+    tl.to(amplitude, { value: 1.35, duration: 0.28, ease: 'back.out(2)' });
+
+    tl.to(
+      '.glitch-letter',
+      {
+        scaleY: 1,
+        opacity: 1,
+        filter: isMobile ? 'none' : 'blur(0px)',
+        color: 'var(--text-color)',
+        duration: 0.35,
+        stagger: 0.025,
+        ease: 'power4.out',
+        onStart: function () {
+          if (finished) return;
+          gsap.fromTo(
+            '.glitch-letter',
+            { textShadow: '-8px 0 red, 8px 0 var(--neon-green)', x: -6 },
+            { textShadow: '0px 0 rgba(255,16,83,0.5)', x: 0, duration: 0.28, ease: 'elastic.out(1, 0.25)' }
+          );
+        }
+      },
+      '-=0.15'
+    );
+
+    tl.to(
+      frame,
+      {
+        top: 20,
+        bottom: winH - 20,
+        left: 20,
+        right: winW - 20,
+        duration: 0.55,
+        ease: 'power3.inOut'
+      },
+      '-=0.05'
+    );
+    tl.to(amplitude, { value: 0.85, duration: 0.55, ease: 'power2.inOut' }, '<');
+
+    tl.to(
+      '.text-container',
+      {
+        scale: 16,
+        opacity: 0,
+        filter: isMobile ? 'none' : 'blur(14px)',
+        duration: 0.45,
+        ease: 'power4.in'
+      },
+      '+=0.05'
+    );
+    tl.to(amplitude, { value: 0.05, duration: 0.4, ease: 'power2.out' }, '<');
+
+    tl.to(
+      preloaderEl.value,
+      {
+        opacity: 0,
+        duration: 0.3,
+        ease: 'power2.out'
+      },
+      '-=0.2'
+    );
+  }, preloaderEl.value);
 });
 
 onBeforeUnmount(() => {
-  if (tickerFunc) gsap.ticker.remove(tickerFunc);
-  if (tl) tl.kill();
+  cleanup();
 });
 </script>
 
@@ -227,12 +255,15 @@ path {
 .skip-hint {
   position: absolute;
   inset-block-end: 28px;
+  padding: 6px 12px;
+  border: none;
+  background: transparent;
   font-family: 'Manrope', sans-serif;
   font-size: 0.78rem;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.35);
+  color: rgba(255, 255, 255, 0.45);
   z-index: 3;
-  pointer-events: none;
+  cursor: pointer;
 }
 </style>

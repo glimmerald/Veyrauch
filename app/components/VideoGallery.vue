@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, nextTick } from 'vue'
+import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 
 // Динамически получаем список видео с сервера
 const { data: fetchedVideos } = await useFetch('/api/videos')
@@ -16,6 +16,7 @@ const sizesDistribution = [
 
 const galleryItems = ref([])
 const videoRefs = ref([])
+let observer = null
 
 // Функция для перемешивания массива (Алгоритм Фишера-Йетса)
 function shuffle(array) {
@@ -50,7 +51,7 @@ onMounted(() => {
   nextTick(() => {
     if (prefersReducedMotion) return;
 
-    const observer = new IntersectionObserver((entries) => {
+    observer = new IntersectionObserver((entries) => {
       entries.forEach(entry => {
         if (entry.isIntersecting) {
           entry.target.play().catch(() => {})
@@ -64,6 +65,13 @@ onMounted(() => {
       if (video) observer.observe(video)
     })
   })
+})
+
+onBeforeUnmount(() => {
+  if (observer) {
+    observer.disconnect()
+    observer = null
+  }
 })
 </script>
 
@@ -93,7 +101,6 @@ onMounted(() => {
               :poster="item.poster"
               width="480"
               height="854"
-              loading="lazy"
               class="gallery-video"
               loop 
               muted 

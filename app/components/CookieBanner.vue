@@ -1,16 +1,16 @@
 <template>
   <Transition name="slide-up">
-    <div v-if="isVisible" class="cookie-banner">
+    <div v-if="isVisible" class="cookie-banner" role="region" aria-label="Уведомление об использовании cookie">
       <div class="cookie-content">
         <p class="cookie-text">
           Мы используем файлы cookie для корректной работы сайта, включая запоминание ваших настроек (например, статуса анимации), а также для аналитики. Продолжая использовать сайт, вы соглашаетесь с их использованием.
         </p>
         <div class="cookie-actions">
-          <button class="accept-btn" @click="acceptCookies">OK</button>
+          <button type="button" class="accept-btn" @click="acceptCookies">OK</button>
         </div>
       </div>
-      <button class="close-btn" @click="acceptCookies" aria-label="Закрыть">
-        <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <button type="button" class="close-btn" @click="acceptCookies" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="18" y1="6" x2="6" y2="18"></line>
           <line x1="6" y1="6" x2="18" y2="18"></line>
         </svg>
@@ -20,24 +20,41 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 
 const isVisible = ref(false)
+let showTimer = null
 
 onMounted(() => {
-  // Проверяем, было ли уже дано согласие
-  const consent = localStorage.getItem('cookieConsent')
+  let consent = null
+  try {
+    consent = localStorage.getItem('cookieConsent')
+  } catch {
+    // В приватном/ограниченном режиме localStorage может быть недоступен
+  }
+
   if (!consent) {
-    // Небольшая задержка перед показом, чтобы не перекрывать стартовую анимацию
-    setTimeout(() => {
+    showTimer = setTimeout(() => {
       isVisible.value = true
+      showTimer = null
     }, 2000)
+  }
+})
+
+onUnmounted(() => {
+  if (showTimer) {
+    clearTimeout(showTimer)
+    showTimer = null
   }
 })
 
 function acceptCookies() {
   isVisible.value = false
-  localStorage.setItem('cookieConsent', 'true')
+  try {
+    localStorage.setItem('cookieConsent', 'true')
+  } catch {
+    // Игнорируем ошибку хранилища
+  }
 }
 </script>
 
@@ -47,13 +64,10 @@ function acceptCookies() {
   bottom: 24px;
   right: 24px;
   max-width: 400px;
-  background: rgba(10, 10, 10, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(255, 42, 95, 0.1);
+  background: rgba(8, 8, 10, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 18px 20px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
   z-index: 1000;
   display: flex;
   align-items: flex-start;

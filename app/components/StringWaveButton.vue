@@ -85,8 +85,8 @@ function initPoints() {
   width.value = rect.width;
   height.value = rect.height;
 
-  const numX = Math.max(Math.floor(width.value / 2.5), 1);
-  const numY = Math.max(Math.floor(height.value / 2.5), 1);
+  const numX = Math.max(Math.floor(width.value / 4), 1);
+  const numY = Math.max(Math.floor(height.value / 4), 1);
 
   const pts = [];
   for (let i = 0; i < numX; i++) pts.push({ x: (i / numX) * width.value, y: 0, nx: 0, ny: -1, l: i / numX });
@@ -105,8 +105,8 @@ function updatePhysics() {
   velocity += force;
   amplitude.value += velocity;
 
-  if (!isHovered && Math.abs(amplitude.value) < 0.001 && Math.abs(velocity) < 0.001) {
-    amplitude.value = 0;
+  if (Math.abs(target - amplitude.value) < 0.001 && Math.abs(velocity) < 0.001) {
+    amplitude.value = target;
     velocity = 0;
     rafId = null;
     return;
@@ -125,15 +125,13 @@ onMounted(() => {
     });
     resizeObserver.observe(btn.value);
   }
-  window.addEventListener('resize', initPoints, { passive: true });
 });
 
 onBeforeUnmount(() => {
-  if (resizeObserver && btn.value) {
-    resizeObserver.unobserve(btn.value);
+  if (resizeObserver) {
     resizeObserver.disconnect();
+    resizeObserver = null;
   }
-  window.removeEventListener('resize', initPoints);
   if (rafId !== null) {
     cancelAnimationFrame(rafId);
     rafId = null;
@@ -193,7 +191,6 @@ onBeforeUnmount(() => {
   opacity: 0;
   filter: blur(8px);
   transition: opacity 0.3s ease;
-  animation: bg-shift 3s linear infinite;
   pointer-events: none;
 }
 
@@ -208,6 +205,7 @@ onBeforeUnmount(() => {
 
 .string-wave-btn:active::before {
   opacity: 1;
+  animation: bg-shift 3s linear infinite;
   transition: opacity 0.05s ease;
 }
 

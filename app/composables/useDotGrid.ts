@@ -6,7 +6,8 @@ export function useDotGrid(canvasRef: any) {
   let rafId: number | null = null;
   let width = 0;
   let height = 0;
-  let cols = 0;
+  let minCol = 0;
+  let maxCol = 0;
   let rows = 0;
 
   interface FlickeringDot {
@@ -34,21 +35,25 @@ export function useDotGrid(canvasRef: any) {
   function resize() {
     if (!canvasRef.value) return;
     const canvas = canvasRef.value;
-    const dpr = window.devicePixelRatio || 1;
-    width = window.innerWidth;
-    height = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    width = rect.width || window.innerWidth;
+    height = rect.height || window.innerHeight;
 
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
 
     const ctx = canvas.getContext('2d');
     if (ctx) {
-      ctx.scale(dpr, dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
     maxActiveDots = width < 768 ? maxActiveDotsMobile : maxActiveDotsDesktop;
 
-    cols = Math.ceil(width / gridStep);
+    // Индексы колонок относительно центра экрана (x = width / 2 + c * gridStep + gridStep / 2)
+    // Идеально совпадают с CSS background-position: calc(50% + 10px) 0
+    minCol = Math.floor((-width / 2) / gridStep);
+    maxCol = Math.ceil((width / 2) / gridStep) - 1;
     rows = Math.ceil(height / gridStep);
   }
 
@@ -69,14 +74,15 @@ export function useDotGrid(canvasRef: any) {
   function spawnDot(timeScale: number) {
     if (activeDots.length >= maxActiveDots) return;
 
-    // 1. Глобальный спавн (компенсация FPS: базовый шанс 2% при 60fps)
+    // 1. Глобальный спавн (компенсация FPS: базовый шанс 3% при 60fps)
     if (Math.random() < 0.03 * timeScale) {
-      const c = Math.floor(Math.random() * cols);
+      const colSpan = Math.max(maxCol - minCol + 1, 1);
+      const c = minCol + Math.floor(Math.random() * colSpan);
       const r = Math.floor(Math.random() * rows);
       addFlickeringDot(c, r);
     }
 
-    // 2. Спавн вокруг мыши (компенсация FPS: шанс 4% при 60fps)
+    // 2. Спавн вокруг мыши (компенсация FPS: шанс 5% при 60fps)
     if (mouseX >= 0 && mouseY >= 0 && Math.random() < 0.05 * timeScale) {
       // Выбираем случайную точку в радиусе 70px от курсора
       const angle = Math.random() * Math.PI * 2;
@@ -84,11 +90,11 @@ export function useDotGrid(canvasRef: any) {
       const targetX = mouseX + Math.cos(angle) * radius;
       const targetY = mouseY + Math.sin(angle) * radius;
 
-      const c = Math.floor(targetX / gridStep);
+      const c = Math.floor((targetX - width / 2) / gridStep);
       const r = Math.floor(targetY / gridStep);
 
       // Проверяем, что точка не вышла за границы экрана
-      if (c >= 0 && c <= cols && r >= 0 && r <= rows) {
+      if (c >= minCol && c <= maxCol && r >= 0 && r <= rows) {
         addFlickeringDot(c, r);
       }
     }
@@ -130,7 +136,7 @@ export function useDotGrid(canvasRef: any) {
         continue;
       }
 
-      const x = dot.c * gridStep + gridStep / 2;
+      const x = width / 2 + dot.c * gridStep + gridStep / 2;
       const y = dot.r * gridStep + gridStep / 2;
 
       const currentAlpha = Math.sin(dot.phase) * dot.maxAlpha;

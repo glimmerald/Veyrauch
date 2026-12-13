@@ -29,7 +29,7 @@ export default defineNuxtConfig({
   site: {
     url: 'https://veyrauch.ru',
     name: 'Школа K-pop танцев Veyrauch',
-    description: 'Школа K-pop танцев в центре Краснодара (ул. Володи Головатого, 274, р-н ТРЦ Галерея). Обучение cover dance с нуля в мини-группах, пробное занятие от 400 ₽.',
+    description: 'Школа K-pop танцев в центре Краснодара (ул. Володи Головатого, 274, р-н ТРЦ Галерея). Обучение cover dance с нуля в мини-группах и на индивидуальных занятиях, пробное от 400 ₽.',
     defaultLocale: 'ru',
     indexable: true
   },

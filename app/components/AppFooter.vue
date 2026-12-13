@@ -128,7 +128,7 @@ const telegramUrl = computed(() => {
 }
 
 .disclaimer {
-  color: rgba(255, 255, 255, 0.3);
+  color: rgba(255, 255, 255, 0.52);
   font-family: 'Manrope', sans-serif;
   font-size: 0.75rem;
   margin: 0;
